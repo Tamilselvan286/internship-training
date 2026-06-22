@@ -1,0 +1,149 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <title>Calculator — eval()</title>
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <style>
+    body { font-family: Arial, Helvetica, sans-serif; background:#f4f6f8; margin:20px; display:flex; justify-content:center; }
+    .calc { width:360px; background:white; padding:18px; border-radius:10px; box-shadow:0 6px 18px rgba(0,0,0,0.08); }
+    h1 { margin:0 0 8px; font-size:20px; text-align:center; color:#0f172a; }
+    .display { background:#0b1220; color:#fff; padding:12px; border-radius:8px; font-family:monospace; font-size:28px; text-align:right; min-height:52px; box-sizing:border-box; overflow:hidden; }
+    .keys { display:grid; grid-template-columns:repeat(4,1fr); gap:10px; margin-top:12px; }
+    button { padding:12px; border-radius:8px; border:none; cursor:pointer; font-size:16px; }
+    .num { background:linear-gradient(#fff,#f1f5f9); color:#111; }
+    .op  { background:linear-gradient(#fff7ed,#fff3e0); color:#b45309; }
+    .eq   { background:linear-gradient(#ecfdf5,#d1fae5); color:#065f46; font-weight:700; }
+    .clr  { background:linear-gradient(#fff1f2,#fee2e2); color:#991b1b; font-weight:700; }
+    .wide { grid-column: span 2; }
+    .small { font-size:12px; color:#6b7280; text-align:center; margin-top:8px; }
+  </style>
+</head>
+<body>
+  <div class="calc">
+    <h1>Calculator — using <code>eval()</code></h1>
+    <div id="display" class="display" aria-live="polite">0</div>
+
+    <div class="keys">
+      <button class="clr" onclick="clearAll()">C</button>
+      <button class="op" onclick="backspace()">⌫</button>
+      <button class="op" onclick="appendChar('%')">%</button>
+      <button class="op" onclick="appendChar('/')">/</button>
+
+      <button class="num" onclick="appendChar('7')">7</button>
+      <button class="num" onclick="appendChar('8')">8</button>
+      <button class="num" onclick="appendChar('9')">9</button>
+      <button class="op" onclick="appendChar('')"></button>
+
+      <button class="num" onclick="appendChar('4')">4</button>
+      <button class="num" onclick="appendChar('5')">5</button>
+      <button class="num" onclick="appendChar('6')">6</button>
+      <button class="op" onclick="appendChar('-')">-</button>
+
+      <button class="num" onclick="appendChar('1')">1</button>
+      <button class="num" onclick="appendChar('2')">2</button>
+      <button class="num" onclick="appendChar('3')">3</button>
+      <button class="op" onclick="appendChar('+')">+</button>
+
+      <button class="num" onclick="appendChar('0')">0</button>
+      <button class="num" onclick="appendDot()">.</button>
+      <button class="eq wide" onclick="calculate()">=</button>
+    </div>
+
+    <div class="small">Use keyboard: numbers, + - * / Enter = Backspace Esc</div>
+  </div>
+
+<script>
+  const display = document.getElementById('display');
+  let expr = ''; // expression string
+  const operators = ['+','-','*','/','%'];
+
+  function updateDisplay(){
+    display.textContent = expr || '0';
+  }
+
+  function appendChar(ch){
+    // digits or operators
+    if (/\d/.test(ch)) { // digit
+      expr += ch;
+      updateDisplay();
+      return;
+    }
+
+    if (operators.includes(ch)) {
+      if (!expr) {
+        // only allow leading minus as unary
+        if (ch === '-') { expr = '-'; updateDisplay(); }
+        return;
+      }
+      const last = expr.slice(-1);
+      // If last char is operator (except ')'), replace with new operator
+      if (operators.includes(last)) {
+        // Replace previous operator with new (so no ++ or +*)
+        expr = expr.slice(0, -1) + ch;
+      } else {
+        expr += ch;
+      }
+      updateDisplay();
+      return;
+    }
+
+    // percent or others appended as operator above
+    expr += ch;
+    updateDisplay();
+  }
+
+  function appendDot(){
+    // prevent multiple dots in the current number
+    const parts = expr.split(/[\+\-\*\/\%]/);
+    const last = parts[parts.length-1] || '';
+    if (last.includes('.')) return;
+    if (last === '') expr += '0';
+    expr += '.';
+    updateDisplay();
+  }
+
+  function calculate(){
+    if (!expr) return;
+    // remove trailing operator(s)
+    while (expr && operators.includes(expr.slice(-1))) expr = expr.slice(0,-1);
+    try {
+      // eslint-disable-next-line no-eval
+      const val = eval(expr);
+      expr = (typeof val === 'number' && !Number.isInteger(val)) ? String(Number(val.toFixed(12))) : String(val);
+      // trim trailing zeros and dot
+      if (expr.indexOf('.') >= 0) expr = expr.replace(/\.?0+$/,"");
+      updateDisplay();
+    } catch(e) {
+      display.textContent = 'Error';
+      expr = '';
+    }
+  }
+
+  function clearAll(){
+    expr = '';
+    updateDisplay();
+  }
+
+  function backspace(){
+    if (!expr) return;
+    expr = expr.slice(0, -1);
+    updateDisplay();
+  }
+
+  // Keyboard support
+  document.addEventListener('keydown', (e) => {
+    const k = e.key;
+    if ((/^[0-9]$/).test(k)) appendChar(k);
+    else if (k === '.') appendDot();
+    else if (k === '*' || k === '/' || k === '+' || k === '-' || k === '%') appendChar(k);
+    else if (k === 'Enter' || k === '=') { e.preventDefault(); calculate(); }
+    else if (k === 'Backspace') backspace();
+    else if (k === 'Escape') clearAll();
+  });
+
+  // init
+  updateDisplay();
+</script>
+</body>
+</html>

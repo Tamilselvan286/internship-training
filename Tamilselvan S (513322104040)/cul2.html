@@ -1,0 +1,280 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <title>Calculator — no eval()</title>
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <style>
+    body { font-family: Arial, Helvetica, sans-serif; background:#f4f6f8; margin:20px; display:flex; justify-content:center; }
+    .calc { width:360px; background:white; padding:18px; border-radius:10px; box-shadow:0 6px 18px rgba(0,0,0,0.08); }
+    h1 { margin:0 0 8px; font-size:20px; text-align:center; color:#0f172a; }
+    .display { background:#0b1220; color:#fff; padding:12px; border-radius:8px; font-family:monospace; font-size:28px; text-align:right; min-height:52px; box-sizing:border-box; overflow:hidden; }
+    .keys { display:grid; grid-template-columns:repeat(4,1fr); gap:10px; margin-top:12px; }
+    button { padding:12px; border-radius:8px; border:none; cursor:pointer; font-size:16px; }
+    .num { background:linear-gradient(#fff,#f1f5f9); color:#111; }
+    .op  { background:linear-gradient(#fff7ed,#fff3e0); color:#b45309; }
+    .eq   { background:linear-gradient(#ecfdf5,#d1fae5); color:#065f46; font-weight:700; }
+    .clr  { background:linear-gradient(#fff1f2,#fee2e2); color:#991b1b; font-weight:700; }
+    .wide { grid-column: span 2; }
+    .small { font-size:12px; color:#6b7280; text-align:center; margin-top:8px; }
+  </style>
+</head>
+<body>
+  <div class="calc">
+    <h1>Calculator — no <code>eval()</code></h1>
+    <div id="display" class="display" aria-live="polite">0</div>
+
+    <div class="keys">
+      <button class="clr" onclick="clearAll()">C</button>
+      <button class="op" onclick="backspace()">⌫</button>
+      <button class="op" onclick="appendChar('(')">(</button>
+      <button class="op" onclick="appendChar(')')">)</button>
+
+      <button class="num" onclick="appendChar('7')">7</button>
+      <button class="num" onclick="appendChar('8')">8</button>
+      <button class="num" onclick="appendChar('9')">9</button>
+      <button class="op" onclick="appendChar('*')"></button>
+
+      <button class="num" onclick="appendChar('4')">4</button>
+      <button class="num" onclick="appendChar('5')">5</button>
+      <button class="num" onclick="appendChar('6')">6</button>
+      <button class="op" onclick="appendChar('-')">-</button>
+
+      <button class="num" onclick="appendChar('1')">1</button>
+      <button class="num" onclick="appendChar('2')">2</button>
+      <button class="num" onclick="appendChar('3')">3</button>
+      <button class="op" onclick="appendChar('+')">+</button>
+
+      <button class="num" onclick="appendChar('0')">0</button>
+      <button class="num" onclick="appendDot()">.</button>
+      <button class="eq wide" onclick="calculate()">=</button>
+    </div>
+
+    <div class="small">Supports full expressions with precedence and parentheses. Keyboard friendly.</div>
+  </div>
+
+<script>
+  const display = document.getElementById('display');
+  let expr = ''; // expression string
+
+  function updateDisplay(){
+    display.textContent = expr || '0';
+  }
+
+  // Append digit/operator handling (prevents accidental operator chains)
+  function appendChar(ch) {
+    if (ch === '.') { appendDot(); return; }
+
+    // operators and parentheses
+    if ("+-*/()".includes(ch)) {
+      if (!expr) {
+        // allow leading unary minus
+        if (ch === '-') { expr = '-'; updateDisplay(); }
+        // leading '(' allowed
+        else if (ch === '(') { expr += '('; updateDisplay(); }
+        return;
+      }
+      const last = expr.slice(-1);
+      // if ch is '(' and last is a number or ')', insert '*' implicitly? keep it simple: do not auto-insert
+      if ("+-/".includes(last) && "+-/".includes(ch)) {
+        // replace last operator with new one (except allow - as unary if last was '(')
+        expr = expr.slice(0, -1) + ch;
+      } else {
+        expr += ch;
+      }
+      updateDisplay();
+      return;
+    }
+
+    // digit
+    if (/\d/.test(ch)) {
+      expr += ch;
+      updateDisplay();
+    }
+  }
+
+  function appendDot(){
+    // Prevent multiple dots in current number
+    // split by operators and parentheses
+    const parts = expr.split(/[\+\-\*\/\(\)]/);
+    const last = parts[parts.length - 1] || '';
+    if (last.includes('.')) return;
+    if (last === '') expr += '0';
+    expr += '.';
+    updateDisplay();
+  }
+
+  // Clear & backspace
+  function clearAll(){
+    expr = '';
+    updateDisplay();
+  }
+  function backspace(){
+    if (!expr) return;
+    expr = expr.slice(0, -1);
+    updateDisplay();
+  }
+
+  // Main evaluate: tokenize -> shunting yard -> RPN eval
+  function calculate(){
+    if (!expr) return;
+    try {
+      const tokens = tokenize(expr);
+      if (!tokens) throw new Error('Invalid expression');
+      const rpn = infixToRPN(tokens);
+      const value = evalRPN(rpn);
+      if (value === null || isNaN(value)) throw new Error('Math error');
+      let out = Number.isInteger(value) ? String(value) : String(Number(value.toFixed(12)));
+      if (out.indexOf('.') >= 0) out = out.replace(/\.?0+$/,"");
+      expr = out;
+      updateDisplay();
+    } catch (e) {
+      display.textContent = 'Error';
+      expr = '';
+    }
+  }
+
+  // Tokenize with unary minus support (includes negative numbers)
+  function tokenize(s) {
+    const tokens = [];
+    let i = 0;
+    const n = s.length;
+
+    while (i < n) {
+      const ch = s[i];
+
+      if (ch === ' ' || ch === '\t') { i++; continue; }
+
+      if (ch === '(' || ch === ')') {
+        tokens.push(ch); i++; continue;
+      }
+
+      if (ch === '+' || ch === '*' || ch === '/') {
+        tokens.push(ch); i++; continue;
+      }
+
+      if (ch === '-') {
+        // unary minus if at start or after another operator or after '('
+        const prev = tokens.length ? tokens[tokens.length - 1] : null;
+        if (prev === null || (typeof prev === 'string' && "+-*/(".includes(prev))) {
+          // parse number with leading '-'
+          let j = i + 1;
+          let num = '-';
+          let dotCount = 0;
+          // allow digits and dot after unary minus
+          while (j < n && (/\d/.test(s[j]) || s[j] === '.')) {
+            if (s[j] === '.') dotCount++;
+            if (dotCount > 1) return null;
+            num += s[j];
+            j++;
+          }
+          if (num === '-' || num === '-.') return null;
+          tokens.push(parseFloat(num));
+          i = j;
+          continue;
+        } else {
+          // binary minus operator
+          tokens.push('-'); i++; continue;
+        }
+      }
+
+      // number (digits and optional single dot)
+      if (/\d/.test(ch) || ch === '.') {
+        let j = i;
+        let numStr = '';
+        let dotCount = 0;
+        while (j < n && (/\d/.test(s[j]) || s[j] === '.')) {
+          if (s[j] === '.') dotCount++;
+          if (dotCount > 1) return null;
+          numStr += s[j];
+          j++;
+        }
+        if (numStr === '.' ) return null;
+        tokens.push(parseFloat(numStr));
+        i = j;
+        continue;
+      }
+
+      // invalid character
+      return null;
+    }
+
+    return tokens;
+  }
+
+  // Shunting-yard (infix -> RPN)
+  function infixToRPN(tokens) {
+    const output = [];
+    const ops = [];
+    const prec = { '+':1, '-':1, '*':2, '/':2 };
+    for (let token of tokens) {
+      if (typeof token === 'number') {
+        output.push(token);
+      } else if ("+-*/".includes(token)) {
+        while (ops.length) {
+          const top = ops[ops.length - 1];
+          if ("+-*/".includes(top) && ((prec[top] > prec[token]) || (prec[top] === prec[token]))) {
+            output.push(ops.pop());
+          } else break;
+        }
+        ops.push(token);
+      } else if (token === '(') {
+        ops.push(token);
+      } else if (token === ')') {
+        let found = false;
+        while (ops.length) {
+          const t = ops.pop();
+          if (t === '(') { found = true; break; }
+          output.push(t);
+        }
+        if (!found) return null; // mismatched parentheses
+      } else return null;
+    }
+    while (ops.length) {
+      const t = ops.pop();
+      if (t === '(' || t === ')') return null; // mismatched
+      output.push(t);
+    }
+    return output;
+  }
+
+  // Evaluate RPN
+  function evalRPN(rpn) {
+    const stack = [];
+    for (let token of rpn) {
+      if (typeof token === 'number') stack.push(token);
+      else if ("+-*/".includes(token)) {
+        if (stack.length < 2) return null;
+        const b = stack.pop();
+        const a = stack.pop();
+        let res;
+        switch (token) {
+          case '+': res = a + b; break;
+          case '-': res = a - b; break;
+          case '*': res = a * b; break;
+          case '/': if (b === 0) return null; res = a / b; break;
+          default: return null;
+        }
+        stack.push(res);
+      } else return null;
+    }
+    if (stack.length !== 1) return null;
+    return stack[0];
+  }
+
+  // keyboard support
+  document.addEventListener('keydown', (e) => {
+    const k = e.key;
+    if ((/^[0-9]$/).test(k)) appendChar(k);
+    else if (k === '.' ) appendDot();
+    else if (k === '+' || k === '-' || k === '*' || k === '/') appendChar(k);
+    else if (k === '(' || k === ')') appendChar(k);
+    else if (k === 'Enter' || k === '=') { e.preventDefault(); calculate(); }
+    else if (k === 'Backspace') backspace();
+    else if (k === 'Escape') clearAll();
+  });
+
+  updateDisplay();
+</script>
+</body>
+</html>

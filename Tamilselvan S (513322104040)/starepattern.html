@@ -1,0 +1,110 @@
+
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Star Pyramid Generator</title>
+  <style>
+    body {
+      font-family: Arial, sans-serif;
+      background: white;
+      color: black;
+      text-align: center;
+      padding: 20px;
+    }
+
+    h1 {
+      color: orange;
+      margin-bottom: 20px;
+    }
+
+    input, select, button {
+      padding: 8px;
+      margin: 5px;
+      border-radius: 5px;
+      border: 1px solid #888;
+    }
+
+    button {
+      background: dodgerblue;
+      color: white;
+      border: none;
+      cursor: pointer;
+    }
+
+    button:hover {
+      background: navy;
+    }
+
+    #output {
+      margin-top: 20px;
+      background: black;
+      padding: 20px;
+      border-radius: 10px;
+      color: yellow;
+      font-family: monospace;
+      white-space: pre;
+      display: inline-block;
+      text-align: left;
+    }
+  </style>
+</head>
+<body>
+
+  <h1>⭐ Star Pyramid Generator ⭐</h1>
+  <label>Enter number of rows: </label>
+  <input type="number" id="rows" min="1" placeholder="e.g. 5"><br>
+
+  <label>Choose pyramid style: </label>
+  <select id="style">
+    <option value="left">Left Pyramid</option>
+    <option value="right">Right Pyramid</option>
+    <option value="full">Full Pyramid</option>
+    <option value="inverted">Inverted Pyramid</option>
+  </select><br>
+
+  <button onclick="generatePyramid()">Generate</button>
+
+  <div id="output"></div>
+
+  <script>
+    function generatePyramid() {
+      const rows = parseInt(document.getElementById("rows").value);
+      const style = document.getElementById("style").value;
+      let output = "";
+
+      if (isNaN(rows) || rows <= 0) {
+        document.getElementById("output").innerText = "Please enter a valid number of rows!";
+        return;
+      }
+
+      if (style === "left") {
+        for (let i = 1; i <= rows; i++) {
+          output += "⭐".repeat(i) + "\n";
+        }
+      } 
+      else if (style === "right") {
+        for (let i = 1; i <= rows; i++) {
+          output += " ".repeat(rows - i) + "⭐".repeat(i) + "\n";
+        }
+      } 
+      else if (style === "full") {
+        for (let i = 1; i <= rows; i++) {
+          output += " ".repeat(rows - i) + "⭐".repeat(2 * i - 1) + "\n";
+        }
+      } 
+      else if (style === "inverted") {
+        for (let i = rows; i >= 1; i--) {
+          output += " ".repeat(rows - i) + "⭐".repeat(2 * i - 1) + "\n";
+        }
+      }
+
+      document.getElementById("output").innerText = output;
+    }
+  </script>
+
+</body>
+</html>
+
